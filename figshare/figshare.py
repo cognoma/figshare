@@ -4,7 +4,9 @@ from requests.exceptions import HTTPError
 import os
 from urllib.request import urlretrieve
 
-def issue_request(method, url, headers, data=None, binary=False):
+
+def issue_request(method, url, headers, data=None, binary=False,
+                  params=None):
     """Wrapper for HTTP request
 
     Parameters
@@ -24,6 +26,9 @@ def issue_request(method, url, headers, data=None, binary=False):
     binary: bool
         Whether data is binary or not
 
+    params: dict
+        Additional information for URL GET request
+
     Returns
     -------
     response_data: dict
@@ -32,7 +37,8 @@ def issue_request(method, url, headers, data=None, binary=False):
     if data is not None and not binary:
         data = json.dumps(data)
 
-    response = requests.request(method, url, headers=headers, data=data)
+    response = requests.request(method, url, headers=headers,
+                                data=data, params=params)
 
     try:
         response.raise_for_status()
@@ -61,6 +67,9 @@ class Figshare:
 
     private : bool
         Boolean to check whether connection is to a private or public article
+
+    stage : bool
+        Boolean to use a different baseurl for Figshare stage vs production
 
     Methods
     -------
@@ -92,10 +101,15 @@ class Figshare:
         Retrieve files and save them locally.
 
     """
-    def __init__(self, token=None, private=False):
-        self.baseurl = "https://api.figshare.com/v2"
+    def __init__(self, token=None, private=False, stage=False):
+        if not stage:
+            self.baseurl = "https://api.figshare.com/v2"
+        else:
+            self.baseurl = "https://api.figsh.com/v2"
+
         self.token = token
         self.private = private
+        self.page_size = 1000
 
     def endpoint(self, link):
         """Concatenate the endpoint to the baseurl"""
@@ -262,7 +276,8 @@ class Figshare:
             else:
                 url = self.endpoint('/articles/{}/files'.format(article_id))
             headers = self.get_headers(self.token)
-            response = issue_request('GET', url, headers=headers)
+            params = {'page_size': self.page_size}
+            response = issue_request('GET', url, headers=headers, params=params)
             return response
         else:
             request = self.get_article_details(article_id, version)
